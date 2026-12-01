@@ -21,20 +21,22 @@ this core belong here — for example:
 * Layers, positional encodings, and loss functions.
 * Training, finetuning, and evaluation logic.
 * Data loading, transforms, and shared utilities.
-* Bug fixes, performance improvements, tests, and documentation for the above,
-  including changes to the models already in the library.
+* Changes to the models in `gridfm_graphkit/models/`.
+* Bug fixes, performance improvements, tests, and documentation for the above.
 
-**New model architectures are not added to this repository.** To use a new model
-with `gridfm-graphkit`, publish it as a separate package that registers the model
-through the `gridfm_graphkit.plugins` entry-point group. Plugins in that group are
-loaded at startup, so the model can be selected from the YAML config without
-being part of this library. The easiest way to start is to fork
+**New model architectures are not added to this repository.** Publish a new model
+as its own package instead. The package registers the model through the
+`gridfm_graphkit.plugins` entry-point group. graphkit loads every package in that
+group at startup. The model can then be selected with `model.type` in the YAML
+config.
+
+To start, fork
 [gridfm-graphkit-module-template](https://github.com/gridfm/gridfm-graphkit-module-template).
-It is a working example plugin with a registered model, a custom transform,
-PF/OPF/SE configs, and tests, and its README describes the model interface
-graphkit expects. Model-agnostic parts of the work, such as a new
-transform, positional encoding, or loss, are welcome here as their own pull
-requests.
+It is a working plugin with a registered model, a custom transform, PF, OPF and SE
+configs, and tests. Its README lists what graphkit needs from a model.
+
+A new transform, positional encoding, or loss works with any model. Open a
+separate pull request for it here.
 
 **Application-specific contributions belong in a companion GridFM applications
 repository, not here.** If your contribution is an end-to-end application, a
