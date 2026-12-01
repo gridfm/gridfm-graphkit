@@ -188,10 +188,13 @@ The encoding is computed once per distinct in-service topology and cached in
 memory. Each computation inverts a dense Laplacian, cubic in the number of
 buses. Arguments:
 
-- `cache_dir` (optional): also cache on disk, so that dataloader workers and
-  later runs reuse the encodings. Recommended when topologies or admittances
-  vary per scenario.
-- `memory_cache_size` (default `1024`): encodings kept in memory per process.
+- `cache_dir` (optional): also cache on disk, so other workers and later runs
+  reuse the encodings. This sits under the in-memory cache: a lookup checks
+  memory first, then disk, then recomputes; the result is always added to the
+  in-memory cache. Recommended when topologies or admittances vary per scenario.
+- `memory_cache_size` (default `1024`): encodings kept in memory, per dataloader
+  worker process. With `data.workers > 0`, memory scales with
+  `memory_cache_size * data.workers`.
 
 ## `model` section
 
