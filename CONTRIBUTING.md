@@ -28,7 +28,11 @@ this core belong here — for example:
 with `gridfm-graphkit`, publish it as a separate package that registers the model
 through the `gridfm_graphkit.plugins` entry-point group. Plugins in that group are
 loaded at startup, so the model can be selected from the YAML config without
-being part of this library. Model-agnostic parts of the work, such as a new
+being part of this library. The easiest way to start is to fork
+[gridfm-graphkit-module-template](https://github.com/gridfm/gridfm-graphkit-module-template).
+It is a working example plugin with a registered model, a custom transform,
+PF/OPF/SE configs, and tests, and its README describes the model interface
+graphkit expects. Model-agnostic parts of the work, such as a new
 transform, positional encoding, or loss, are welcome here as their own pull
 requests.
 
