@@ -1,4 +1,4 @@
-version: 1
+version: 2
 task:
   task_name: OptimalPowerFlow
 data:
