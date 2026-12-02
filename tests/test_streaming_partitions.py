@@ -388,3 +388,30 @@ def test_old_processed_format_raises(tmp_path, old_text):
 
     with pytest.raises(RuntimeError, match="Delete that directory"):
         _build(root, "off")
+
+
+def test_interrupted_old_processing_raises(tmp_path):
+    """Scenario files left by an older version, without a .done file, are rejected."""
+    root = str(tmp_path / "flat")
+    _write_flat(root)
+    _build(root, "off")
+    processed = osp.join(root, "processed")
+    os.remove(osp.join(processed, "processed_raw_files.done"))
+    os.remove(osp.join(processed, "processed_format_version"))
+
+    with pytest.raises(RuntimeError, match="is incomplete"):
+        _build(root, "off")
+
+
+def test_interrupted_processing_resumes(tmp_path):
+    """A run of this version that stopped early reuses its scenario files."""
+    root = str(tmp_path / "flat")
+    _write_flat(root)
+    _build(root, "off")
+    processed = osp.join(root, "processed")
+    before = _load_graphs(processed)
+    os.remove(osp.join(processed, "processed_raw_files.done"))
+    os.remove(osp.join(processed, "data_index_5.pt"))
+
+    _build(root, "off")
+    _assert_graphs_equal(before, _load_graphs(processed))

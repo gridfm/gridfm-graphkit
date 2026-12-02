@@ -61,6 +61,36 @@ class HeteroGridDatasetDisk(Dataset):
     def _done_file_text(self) -> str:
         return f"format_version={PROCESSED_FORMAT_VERSION}\n"
 
+    @property
+    def _started_file(self) -> str:
+        return osp.join(self.processed_dir, "processed_format_version")
+
+    def _start_processing(self) -> None:
+        """Record the format version before the first scenario file is written.
+
+        A run that stopped before writing ``processed_raw_files.done`` leaves
+        scenario files behind, and ``process`` reuses them. They must come from
+        the same format version.
+        """
+        has_scenarios = any(
+            name.startswith("data_index_") for name in os.listdir(self.processed_dir)
+        )
+        if has_scenarios:
+            found = 1
+            if osp.exists(self._started_file):
+                with open(self._started_file) as f:
+                    found = int(f.read().strip())
+            if found != PROCESSED_FORMAT_VERSION:
+                raise RuntimeError(
+                    f"The processed dataset in {self.processed_dir!r} is incomplete "
+                    f"and has format version {found}, but this gridfm-graphkit needs "
+                    f"version {PROCESSED_FORMAT_VERSION}. Version 2 sums bus Qg "
+                    "limits over in-service generators only. Delete that directory "
+                    "and run again to rebuild it from the raw files.",
+                )
+        with open(self._started_file, "w") as f:
+            f.write(f"{PROCESSED_FORMAT_VERSION}\n")
+
     def _check_processed_format(self) -> None:
         """Stop if the processed files come from an older version of ``process``.
 
@@ -149,6 +179,7 @@ class HeteroGridDatasetDisk(Dataset):
         if osp.exists(done_path):
             print("Processed files already exist. Skipping processing.")
             return
+        self._start_processing()
 
         # Group by scenario
         bus_groups = bus_data.groupby(
@@ -247,6 +278,7 @@ class HeteroGridDatasetDisk(Dataset):
         if osp.exists(done_path):
             print("Processed files already exist. Skipping processing.")
             return
+        self._start_processing()
 
         print(f"Streaming {len(partitions)} partitions...")
         load_scenarios: dict[int, int] = {}
