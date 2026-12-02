@@ -18,10 +18,25 @@ If you just need help or have a question, refer to [SUPPORT.md](SUPPORT.md).
 foundation model for the electric power grid. Contributions that extend or improve
 this core belong here — for example:
 
-* Model architectures, layers, and loss functions.
+* Layers, positional encodings, and loss functions.
 * Training, finetuning, and evaluation logic.
 * Data loading, transforms, and shared utilities.
+* Changes to the models in `gridfm_graphkit/models/`.
 * Bug fixes, performance improvements, tests, and documentation for the above.
+
+**New model architectures are not added to this repository.** Publish a new model
+as its own package instead. The package registers the model through the
+`gridfm_graphkit.plugins` entry-point group. graphkit loads every package in that
+group at startup. The model can then be selected with `model.type` in the YAML
+config.
+
+To start, fork
+[gridfm-graphkit-module-template](https://github.com/gridfm/gridfm-graphkit-module-template).
+It is a working plugin with a registered model, a custom transform, PF, OPF and SE
+configs, and tests. Its README lists what graphkit needs from a model.
+
+A new transform, positional encoding, or loss works with any model. Open a
+separate pull request for it here.
 
 **Application-specific contributions belong in a companion GridFM applications
 repository, not here.** If your contribution is an end-to-end application, a
