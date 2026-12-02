@@ -1,4 +1,4 @@
-version: 2
+version: 1
 task:
   task_name: OptimalPowerFlow
 data:
@@ -41,7 +41,7 @@ training:
   - 0.1
   - 0.1
   - 0.75
-  - 0.1
+  - 0.001
   losses:
   - LayeredWeightedPhysics
   - MaskedGenMSE

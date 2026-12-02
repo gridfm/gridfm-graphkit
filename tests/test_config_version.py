@@ -9,7 +9,6 @@ from gridfm_graphkit.io.config_version import (
     CONVERSION_AUTO_INLINE,
     CONVERSION_NO,
     _convert_v0_to_v1,
-    _convert_v1_to_v2,
     detect_version,
     resolve_config,
     upgrade_config,
@@ -92,91 +91,6 @@ def test_convert_missing_optimizer_raises():
 def test_upgrade_config_reaches_current_version():
     upgraded = upgrade_config(V0_CONFIG)
     assert detect_version(upgraded) == CONFIG_VERSION
-
-
-# ---- v1 -> v2 ----
-
-
-def _v1_opf_config(qg_weight):
-    return {
-        "version": 1,
-        "training": {
-            "losses": ["MaskedBusMSE", "QgViolationPenalty"],
-            "loss_weights": [0.75, qg_weight],
-        },
-    }
-
-
-def test_convert_v1_to_v2_raises_v1_default_qg_weight():
-    original = _v1_opf_config(0.001)
-    converted = _convert_v1_to_v2(original)
-    assert converted["version"] == 2
-    assert converted["training"]["loss_weights"] == [0.75, 0.1]
-    # input untouched
-    assert original["training"]["loss_weights"] == [0.75, 0.001]
-    assert original["version"] == 1
-
-
-def test_convert_v1_to_v2_keeps_zero_qg_weight():
-    converted = _convert_v1_to_v2(_v1_opf_config(0))
-    assert converted["training"]["loss_weights"] == [0.75, 0]
-
-
-def test_convert_v1_to_v2_reads_weight_written_as_1e_3():
-    # YAML loads "1e-3" as a string.
-    cfg = yaml.safe_load(
-        "version: 1\n"
-        "training:\n"
-        "  losses: [MaskedBusMSE, QgViolationPenalty]\n"
-        "  loss_weights: [0.75, 1e-3]\n",
-    )
-    converted = _convert_v1_to_v2(cfg)
-    assert converted["training"]["loss_weights"] == [0.75, 0.1]
-
-
-def test_convert_v1_to_v2_rejects_custom_qg_weight():
-    with pytest.raises(ValueError, match="QgViolationPenalty weight is 0.01"):
-        _convert_v1_to_v2(_v1_opf_config(0.01))
-
-
-def test_convert_v1_to_v2_without_qg_penalty_only_bumps_version():
-    cfg = {
-        "version": 1,
-        "training": {"losses": ["MaskedBusMSE"], "loss_weights": [1.0]},
-    }
-    converted = _convert_v1_to_v2(cfg)
-    assert converted == {**cfg, "version": 2}
-
-
-def test_resolve_v1_config_no_mode_raises():
-    with pytest.raises(ValueError, match="QgViolationPenalty"):
-        resolve_config(_v1_opf_config(0.001), "old.yaml", CONVERSION_NO)
-
-
-def test_upgrade_v0_config_reaches_v2():
-    upgraded = upgrade_config(V0_CONFIG)
-    assert upgraded["version"] == 2
-    assert upgraded["optimizer"] == V1_OPTIMIZER
-
-
-def test_upgrade_v0_opf_config_converts_optimizer_and_qg_weight():
-    # Same optimizer and losses as the GENCO paper OPF configs.
-    cfg = {
-        **V0_CONFIG,
-        "training": {
-            "losses": [
-                "LayeredWeightedPhysics",
-                "MaskedGenMSE",
-                "MaskedBusMSE",
-                "QgViolationPenalty",
-            ],
-            "loss_weights": [0.1, 0.1, 0.75, 0.001],
-        },
-    }
-    upgraded = upgrade_config(cfg)
-    assert upgraded["version"] == 2
-    assert upgraded["optimizer"] == V1_OPTIMIZER
-    assert upgraded["training"]["loss_weights"] == [0.1, 0.1, 0.75, 0.1]
 
 
 # ---- resolve_config ----

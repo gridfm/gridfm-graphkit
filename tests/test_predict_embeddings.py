@@ -186,7 +186,7 @@ def test_main_cli_propagates_get_embeddings_to_task_args(tmp_path) -> None:
                     "batch_size": 1,
                 },
                 "callbacks": {"tol": 0.0, "patience": 1},
-                "version": 2,
+                "version": 1,
                 "optimizer": {
                     "type": "AdamW",
                     "learning_rate": 1e-3,
@@ -315,7 +315,7 @@ def test_main_cli_predict_saves_pf_embedding_tables(tmp_path) -> None:
                     "batch_size": 1,
                 },
                 "callbacks": {"tol": 0.0, "patience": 1},
-                "version": 2,
+                "version": 1,
                 "optimizer": {
                     "type": "AdamW",
                     "learning_rate": 1e-3,
@@ -464,7 +464,7 @@ def test_main_cli_predict_saves_opf_embedding_tables(tmp_path) -> None:
                     "batch_size": 1,
                 },
                 "callbacks": {"tol": 0.0, "patience": 1},
-                "version": 2,
+                "version": 1,
                 "optimizer": {
                     "type": "AdamW",
                     "learning_rate": 1e-3,
@@ -703,7 +703,7 @@ def test_main_cli_evaluate_uses_custom_output_path(tmp_path) -> None:
                     "batch_size": 1,
                 },
                 "callbacks": {"tol": 0.0, "patience": 1},
-                "version": 2,
+                "version": 1,
                 "optimizer": {
                     "type": "AdamW",
                     "learning_rate": 1e-3,
@@ -829,7 +829,7 @@ def test_main_cli_evaluate_falls_back_to_artifacts_test_dir(tmp_path) -> None:
                     "batch_size": 1,
                 },
                 "callbacks": {"tol": 0.0, "patience": 1},
-                "version": 2,
+                "version": 1,
                 "optimizer": {
                     "type": "AdamW",
                     "learning_rate": 1e-3,

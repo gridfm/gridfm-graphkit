@@ -10,11 +10,6 @@ from typing import Optional, Callable
 from torch_geometric.data import HeteroData
 from gridfm_graphkit.datasets.graph_builder import backfill_static, build_hetero_data
 
-# Version of the processed graph files. It is written into
-# ``processed_raw_files.done``. Raise it when processing changes the graphs.
-# v2: bus Qg limits sum only in-service generators.
-PROCESSED_FORMAT_VERSION = 2
-
 
 class HeteroGridDatasetDisk(Dataset):
     """
@@ -52,67 +47,10 @@ class HeteroGridDatasetDisk(Dataset):
         self.length = None
 
         super().__init__(root, transform, pre_transform, pre_filter)
-        self._check_processed_format()
 
         load_scenarios_path = osp.join(self.processed_dir, "load_scenarios.pt")
         if osp.exists(load_scenarios_path):
             self.load_scenarios = torch.load(load_scenarios_path, weights_only=True)
-
-    def _done_file_text(self) -> str:
-        return f"format_version={PROCESSED_FORMAT_VERSION}\n"
-
-    @property
-    def _started_file(self) -> str:
-        return osp.join(self.processed_dir, "processed_format_version")
-
-    def _start_processing(self) -> None:
-        """Record the format version before the first scenario file is written.
-
-        A run that stopped before writing ``processed_raw_files.done`` leaves
-        scenario files behind, and ``process`` reuses them. They must come from
-        the same format version.
-        """
-        has_scenarios = any(
-            name.startswith("data_index_") for name in os.listdir(self.processed_dir)
-        )
-        if has_scenarios:
-            found = 1
-            if osp.exists(self._started_file):
-                with open(self._started_file) as f:
-                    found = int(f.read().strip())
-            if found != PROCESSED_FORMAT_VERSION:
-                raise RuntimeError(
-                    f"The processed dataset in {self.processed_dir!r} is incomplete "
-                    f"and has format version {found}, but this gridfm-graphkit needs "
-                    f"version {PROCESSED_FORMAT_VERSION}. Version 2 sums bus Qg "
-                    "limits over in-service generators only. Delete that directory "
-                    "and run again to rebuild it from the raw files.",
-                )
-        with open(self._started_file, "w") as f:
-            f.write(f"{PROCESSED_FORMAT_VERSION}\n")
-
-    def _check_processed_format(self) -> None:
-        """Stop if the processed files come from an older version of ``process``.
-
-        PyG skips ``process`` when ``processed_raw_files.done`` exists, so
-        without this check old graphs would be used without any message.
-        """
-        done_path = osp.join(self.processed_dir, self.processed_done_file)
-        with open(done_path) as f:
-            text = f.read().strip()
-        found = 1
-        if text.startswith("format_version="):
-            value = text.split("=", 1)[1]
-            found = int(value) if value.isdigit() else value
-        if found == PROCESSED_FORMAT_VERSION:
-            return
-        raise RuntimeError(
-            f"The processed dataset in {self.processed_dir!r} has format version "
-            f"{found}, but this gridfm-graphkit needs version "
-            f"{PROCESSED_FORMAT_VERSION}. Version 2 sums bus Qg limits over "
-            "in-service generators only. Delete that directory and run again to "
-            "rebuild it from the raw files.",
-        )
 
     @property
     def raw_file_names(self):
@@ -168,8 +106,7 @@ class HeteroGridDatasetDisk(Dataset):
             )
 
         agg_gen = (
-            gen_data[gen_data["in_service"] == 1]
-            .groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
+            gen_data.groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
             .sum()
             .reset_index()
         )
@@ -179,7 +116,6 @@ class HeteroGridDatasetDisk(Dataset):
         if osp.exists(done_path):
             print("Processed files already exist. Skipping processing.")
             return
-        self._start_processing()
 
         # Group by scenario
         bus_groups = bus_data.groupby(
@@ -212,7 +148,7 @@ class HeteroGridDatasetDisk(Dataset):
             )
 
         with open(osp.join(self.processed_dir, self.processed_done_file), "w") as f:
-            f.write(self._done_file_text())
+            f.write("done")
 
     _PARTITION_PREFIX = "scenario_partition="
 
@@ -278,7 +214,6 @@ class HeteroGridDatasetDisk(Dataset):
         if osp.exists(done_path):
             print("Processed files already exist. Skipping processing.")
             return
-        self._start_processing()
 
         print(f"Streaming {len(partitions)} partitions...")
         load_scenarios: dict[int, int] = {}
@@ -319,8 +254,7 @@ class HeteroGridDatasetDisk(Dataset):
             # partition, so summing Q-limits here equals the legacy whole-dataset
             # groupby sum.
             agg_gen = (
-                gen_data[gen_data["in_service"] == 1]
-                .groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
+                gen_data.groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
                 .sum()
                 .reset_index()
             )
@@ -373,7 +307,7 @@ class HeteroGridDatasetDisk(Dataset):
             )
 
         with open(done_path, "w") as f:
-            f.write(self._done_file_text())
+            f.write("done")
 
     def _build_and_save_scenario(
         self,

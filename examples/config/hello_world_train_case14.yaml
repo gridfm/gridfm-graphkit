@@ -3,7 +3,7 @@
 # case14 dataset so the Docker quick-start finishes in under a minute on CPU.
 # Used by docs/install/docker.md. Not tuned for accuracy.
 #   gridfm_graphkit train --config hello_world_train_case14.yaml --data_path /work/data
-version: 2
+version: 1
 callbacks:
   patience: 100
   tol: 0

@@ -29,11 +29,8 @@ import pandas as pd
 import pytest
 import torch
 
-from gridfm_graphkit.datasets.powergrid_hetero_dataset import (
-    PROCESSED_FORMAT_VERSION,
-    HeteroGridDatasetDisk,
-)
-from gridfm_graphkit.datasets.globals import MAX_QG_H, MIN_QG_H, PG_H, VA_H
+from gridfm_graphkit.datasets.powergrid_hetero_dataset import HeteroGridDatasetDisk
+from gridfm_graphkit.datasets.globals import VA_H, PG_H
 
 _SRC_RAW = "tests/data/case14_ieee/raw"
 _TABLES = ["bus_data.parquet", "gen_data.parquet", "branch_data.parquet"]
@@ -325,93 +322,3 @@ def test_detect_partitions_raises_on_mismatched_partition_sets(tmp_path):
         match=r"inconsistent across tables.*branch_data\.parquet",
     ):
         _build(root, "auto")
-
-
-# ---------------------------------------------------------------------------
-# Bus Qg limits sum only in-service generators (issue #136 bug #3)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("layout", ["flat", "partitioned"])
-def test_bus_qg_limits_skip_out_of_service_generators(tmp_path, layout):
-    """A bus whose generators are all switched off gets Qg limits of 0."""
-    root = str(tmp_path / layout)
-    if layout == "flat":
-        _write_flat(root)
-        _build(root, "off")
-    else:
-        _write_partitioned(root)
-        _build(root, "on")
-
-    gen = _subset(pd.read_parquet(osp.join(_SRC_RAW, "gen_data.parquet")))
-    on = gen[gen["in_service"] == 1]
-    expected = on.groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]].sum()
-    off = gen[gen["in_service"] == 0]
-    assert not off.empty, "fixture needs a switched-off generator"
-
-    for scenario, bus_id in off[["scenario", "bus"]].itertuples(index=False):
-        g = torch.load(
-            osp.join(root, "processed", f"data_index_{scenario}.pt"),
-            weights_only=True,
-        )
-        x = g["bus"]["x"]
-        if (scenario, bus_id) in expected.index:
-            want = expected.loc[(scenario, bus_id)].to_numpy()
-        else:
-            want = [0.0, 0.0]
-        got = [x[bus_id, MIN_QG_H].item(), x[bus_id, MAX_QG_H].item()]
-        assert got == pytest.approx(want), (scenario, bus_id)
-
-
-# ---------------------------------------------------------------------------
-# Processed files from an older format are rejected
-# ---------------------------------------------------------------------------
-
-
-def test_done_file_records_format_version(tmp_path):
-    root = str(tmp_path / "flat")
-    _write_flat(root)
-    _build(root, "off")
-    with open(osp.join(root, "processed", "processed_raw_files.done")) as f:
-        assert f.read().strip() == f"format_version={PROCESSED_FORMAT_VERSION}"
-    # A second load of the same directory works.
-    _build(root, "off")
-
-
-@pytest.mark.parametrize("old_text", ["done", "format_version=1"])
-def test_old_processed_format_raises(tmp_path, old_text):
-    root = str(tmp_path / "flat")
-    _write_flat(root)
-    _build(root, "off")
-    with open(osp.join(root, "processed", "processed_raw_files.done"), "w") as f:
-        f.write(old_text)
-
-    with pytest.raises(RuntimeError, match="Delete that directory"):
-        _build(root, "off")
-
-
-def test_interrupted_old_processing_raises(tmp_path):
-    """Scenario files left by an older version, without a .done file, are rejected."""
-    root = str(tmp_path / "flat")
-    _write_flat(root)
-    _build(root, "off")
-    processed = osp.join(root, "processed")
-    os.remove(osp.join(processed, "processed_raw_files.done"))
-    os.remove(osp.join(processed, "processed_format_version"))
-
-    with pytest.raises(RuntimeError, match="is incomplete"):
-        _build(root, "off")
-
-
-def test_interrupted_processing_resumes(tmp_path):
-    """A run of this version that stopped early reuses its scenario files."""
-    root = str(tmp_path / "flat")
-    _write_flat(root)
-    _build(root, "off")
-    processed = osp.join(root, "processed")
-    before = _load_graphs(processed)
-    os.remove(osp.join(processed, "processed_raw_files.done"))
-    os.remove(osp.join(processed, "data_index_5.pt"))
-
-    _build(root, "off")
-    _assert_graphs_equal(before, _load_graphs(processed))

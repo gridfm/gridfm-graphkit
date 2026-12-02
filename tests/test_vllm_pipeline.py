@@ -50,8 +50,7 @@ def _case_frames(scenario: int = 0):
     branch = pd.read_parquet(os.path.join(_RAW, "branch_data.parquet"))
 
     agg_gen = (
-        gen[gen["in_service"] == 1]
-        .groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
+        gen.groupby(["scenario", "bus"])[["min_q_mvar", "max_q_mvar"]]
         .sum()
         .reset_index()
     )

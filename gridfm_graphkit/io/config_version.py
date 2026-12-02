@@ -33,15 +33,9 @@ Schema history
           factor: 0.7      # previously lr_decay
           patience: 5      # previously lr_patience
 
-* **v2** — ``QgViolationPenalty`` sums the Qg-limit violations over the PV and
-  REF buses and divides by the number of those buses. A v1 weight was tuned
-  for a penalty that averaged over the violating buses only. The conversion
-  sets the v1 default weight ``0.001`` to the v2 default ``0.1``. Any other
-  weight stops the conversion, so the user picks a new one.
-
-**This branch of gridfm-graphkit requires config version 2.** An older config
-must be migrated before it can be used for training/evaluation — either in
-memory via ``--config_conversion auto_inline`` or written to a new file via
+**This branch of gridfm-graphkit requires config version 1.** A v0 config must
+be migrated before it can be used for training/evaluation — either in memory
+via ``--config_conversion auto_inline`` or written to a new file via
 ``--config_conversion auto_copy`` (see :func:`resolve_config`).
 """
 
@@ -53,11 +47,7 @@ import os
 import yaml
 
 # The config-schema version this code understands and produces.
-CONFIG_VERSION = 2
-
-# QgViolationPenalty weight in the v1 example configs, and its v2 replacement.
-_V1_DEFAULT_QG_PENALTY_WEIGHT = 0.001
-_V2_DEFAULT_QG_PENALTY_WEIGHT = 0.1
+CONFIG_VERSION = 1
 
 # Historical defaults hard-coded in the v0 optimizer/scheduler path, used to
 # fill gaps when a v0 config omits an (in practice always-present) key.
@@ -128,48 +118,8 @@ def _convert_v0_to_v1(config: dict) -> dict:
     return new
 
 
-def _convert_v1_to_v2(config: dict) -> dict:
-    """Migrate a v1 config dict to v2 (returns a new dict, input untouched).
-
-    Only the ``QgViolationPenalty`` weight changes. The v1 default ``0.001``
-    becomes ``0.1``. A weight of 0 stays 0. Any other weight raises, because
-    its v2 equivalent is not known.
-    """
-    new = copy.deepcopy(config)
-    training = new.get("training") or {}
-    losses = training.get("losses") or []
-    weights = training.get("loss_weights") or []
-
-    for i, name in enumerate(losses):
-        if name != "QgViolationPenalty" or i >= len(weights):
-            continue
-        weight = float(weights[i])
-        if weight == 0:
-            continue
-        if weight == _V1_DEFAULT_QG_PENALTY_WEIGHT:
-            weights[i] = _V2_DEFAULT_QG_PENALTY_WEIGHT
-            print(
-                "[config] QgViolationPenalty weight "
-                f"{_V1_DEFAULT_QG_PENALTY_WEIGHT} -> {_V2_DEFAULT_QG_PENALTY_WEIGHT}: "
-                "the penalty now divides by the number of PV and REF buses. "
-                "To reproduce the GENCO paper, use the genco-paper-repro branch.",
-            )
-        else:
-            raise ValueError(
-                f"Cannot convert config to v2: QgViolationPenalty weight is "
-                f"{weights[i]}. In v2 the penalty divides by the number of PV and "
-                "REF buses instead of the number of violating buses, so a v1 "
-                "weight has no direct v2 equivalent. The v2 example configs use "
-                f"{_V2_DEFAULT_QG_PENALTY_WEIGHT}. Set the weight by hand and add "
-                "'version: 2'.",
-            )
-
-    new["version"] = 2
-    return new
-
-
 # Ordered chain of converters: index i migrates version i -> i + 1.
-_CONVERTERS = {0: _convert_v0_to_v1, 1: _convert_v1_to_v2}
+_CONVERTERS = {0: _convert_v0_to_v1}
 
 
 def upgrade_config(config: dict, from_version: int | None = None) -> dict:
@@ -197,9 +147,7 @@ def _migration_help(config_path: str, version: int) -> str:
     return (
         f"Config '{config_path}' is version {version}, but this version of "
         f"gridfm-graphkit requires config version {CONFIG_VERSION}.\n"
-        "v1 changed the optimizer/scheduler schema (see PR #92).\n"
-        "v2 changed how QgViolationPenalty is averaged; see the "
-        "'Config file versioning' section of the README.\n"
+        "The optimizer/scheduler schema changed (see PR #92).\n"
         "Choose how to migrate via --config_conversion:\n"
         f"  --config_conversion {CONVERSION_AUTO_INLINE}\n"
         "      Convert in memory and run now; the config file is left unchanged.\n"
@@ -207,9 +155,8 @@ def _migration_help(config_path: str, version: int) -> str:
         "[--converted_config_path PATH]\n"
         "      Write an upgraded copy and run from it "
         f"(default PATH: '{suggested}').\n"
-        f"Or update the config by hand and add 'version: {CONFIG_VERSION}'.\n"
-        "To reproduce the GENCO paper, use the genco-paper-repro branch of "
-        "gridfm-graphkit. Later changes on main affect OPF training and metrics."
+        "Or update the 'optimizer' block to the v"
+        f"{CONFIG_VERSION} schema by hand and add 'version: {CONFIG_VERSION}'."
     )
 
 
