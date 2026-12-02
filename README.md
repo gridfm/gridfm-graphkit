@@ -167,29 +167,44 @@ gridfm_graphkit train --config examples/config/case30_ieee_base.yaml --data_path
 ## Config file versioning
 
 Config files carry a top-level integer `version` key. The current schema version
-is **1** (`version: 1`); all shipped example configs are tagged accordingly.
+is **2** (`version: 2`); all shipped example configs are tagged accordingly.
 A config with **no** `version` key is treated as **v0** (the pre-versioning
 schema, before the configurable optimizer/scheduler landed in
 [#92](https://github.com/gridfm/gridfm-graphkit/pull/92)).
 
-**This version of gridfm-graphkit requires config version 1.** If you pass an
+**This version of gridfm-graphkit requires config version 2.** If you pass an
 older config, the CLI stops with instructions instead of silently mis-reading it.
 Choose how to migrate with `--config_conversion`:
 
 | Mode | Behaviour |
 | ---- | --------- |
 | `no` *(default)* | Fail with an explanation of the options. |
-| `auto_inline` | Convert to v1 in memory and run now; the file on disk is left unchanged. |
-| `auto_copy` | Convert, write an upgraded copy (`--converted_config_path`, or a derived `<config>.v1.yaml`), then run from it. |
+| `auto_inline` | Convert to v2 in memory and run now; the file on disk is left unchanged. |
+| `auto_copy` | Convert, write an upgraded copy (`--converted_config_path`, or a derived `<config>.v2.yaml`), then run from it. |
 
 ```bash
 # Migrate an old config in place in memory and train immediately
-gridfm_graphkit train --config old_v0.yaml --data_path data --config_conversion auto_inline
+gridfm_graphkit train --config old_v1.yaml --data_path data --config_conversion auto_inline
 
 # Or write an upgraded copy you can inspect and keep
-gridfm_graphkit train --config old_v0.yaml --data_path data \
-  --config_conversion auto_copy --converted_config_path config_v1.yaml
+gridfm_graphkit train --config old_v1.yaml --data_path data \
+  --config_conversion auto_copy --converted_config_path config_v2.yaml
 ```
+
+The **v1 → v2** conversion changes the `QgViolationPenalty` weight. In v2 the
+penalty sums the Qg-limit violations at PV and REF buses and divides by the
+number of those buses. In v1 it divided by the number of violating buses only,
+so the same weight pushes much less in v2.
+
+| v1 `QgViolationPenalty` weight | v2 |
+| ------ | ----------- |
+| `0.001` (the v1 example configs) | `0.1` |
+| `0` | `0` |
+| any other value | The conversion stops. Set a new weight by hand and add `version: 2`. |
+
+To reproduce the numbers in the GENCO paper, use the
+[`genco-paper-repro`](https://github.com/gridfm/gridfm-graphkit/tree/genco-paper-repro)
+branch and its configs. Later changes on `main` affect OPF training and metrics.
 
 The **v0 → v1** conversion maps the old hard-coded `AdamW` + `ReduceLROnPlateau`
 optimizer block onto the explicit v1 schema:
