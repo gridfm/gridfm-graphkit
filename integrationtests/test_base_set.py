@@ -284,13 +284,25 @@ def read_multi_seed_baseline(test_key: str) -> dict:
     }
 
 
+def _has_cuda() -> bool:
+    try:
+        import torch
+
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
+
+
 def execute_and_live_output(cmd) -> None:
     env = os.environ.copy()
     env.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-    # Limit each spawned DataLoader worker to 1 CPU thread to avoid thread contention.
-    env.setdefault("OMP_NUM_THREADS", "1")
-    env.setdefault("MKL_NUM_THREADS", "1")
-    env.setdefault("OPENBLAS_NUM_THREADS", "1")
+    # On GPU runs, cap BLAS/OpenMP threads to 1 for the training subprocess so
+    # spawned DataLoader workers do not oversubscribe CPU cores. Leave CPU-only
+    # runs at the system default so intra-op parallelism is not throttled.
+    if _has_cuda():
+        env.setdefault("OMP_NUM_THREADS", "1")
+        env.setdefault("MKL_NUM_THREADS", "1")
+        env.setdefault("OPENBLAS_NUM_THREADS", "1")
     subprocess.run(cmd, text=True, shell=True, check=True, env=env)
 
 

@@ -235,3 +235,32 @@ def test_write_baseline_clears_stale_deterministic_flag(baseline_file):
     assert it.read_baseline_deterministic("pf") is True
     it.write_baseline("pf", {"m": (0.99, 1.01)}, deterministic=None)
     assert it.read_baseline_deterministic("pf") is False
+
+
+def test_execute_and_live_output_caps_threads_only_on_cuda(monkeypatch):
+    for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        monkeypatch.delenv(var, raising=False)
+
+    captured = {}
+
+    def fake_run(cmd, *, text, shell, check, env):
+        captured["env"] = env
+
+    monkeypatch.setattr(it.subprocess, "run", fake_run)
+
+    monkeypatch.setattr(it, "_has_cuda", lambda: True)
+    it.execute_and_live_output("echo ok")
+    for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        assert captured["env"][var] == "1"
+
+    # Caller override is preserved via setdefault.
+    monkeypatch.setenv("OMP_NUM_THREADS", "4")
+    it.execute_and_live_output("echo ok")
+    assert captured["env"]["OMP_NUM_THREADS"] == "4"
+
+    # CPU-only runs do not pin the main process to 1 thread.
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    monkeypatch.setattr(it, "_has_cuda", lambda: False)
+    it.execute_and_live_output("echo ok")
+    for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        assert var not in captured["env"]
