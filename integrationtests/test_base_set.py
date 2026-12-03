@@ -331,7 +331,7 @@ def cleanup_test_artifacts():
     """
     Backup modified files and remove generated artifacts after the test.
     """
-    training_config = " "
+    training_config = "examples/config/HGNS_PF_datakit_case14.yaml"
     backup_config = training_config + ".bak"
 
     if os.path.exists(training_config):
@@ -388,6 +388,11 @@ def test_train_pf(cleanup_test_artifacts, calibrate_runs, ci_level, calibrate_pa
             zf.extractall(".")
 
         os.remove(zip_filename)
+        # Drop any pre-built processed/ cache shipped in the zip so the test
+        # rebuilds it from raw/ with the current format version.
+        stale_processed = os.path.join(data_dir, "case14_ieee", "processed")
+        if os.path.exists(stale_processed):
+            shutil.rmtree(stale_processed)
         print(f"Data extracted to '{data_dir}'.")
     else:
         print(f"Data directory '{data_dir}' already exists, skipping download.")
@@ -469,9 +474,18 @@ def test_train_pf(cleanup_test_artifacts, calibrate_runs, ci_level, calibrate_pa
 @pytest.fixture
 def cleanup_opf_test_artifacts():
     """
-    Remove generated artifacts after the OPF test.
+    Backup modified files and remove generated artifacts after the OPF test.
     """
+    training_config = "examples/config/HGNS_OPF_datakit_case14.yaml"
+    backup_config = training_config + ".bak"
+
+    if os.path.exists(training_config):
+        shutil.copy2(training_config, backup_config)
+
     yield
+
+    if os.path.exists(backup_config):
+        shutil.move(backup_config, training_config)
 
     for d in ["data_out_opf", "logs_opf"]:
         if os.path.exists(d):
