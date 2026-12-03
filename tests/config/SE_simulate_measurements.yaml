@@ -1,4 +1,4 @@
-version: 1
+version: 2
 callbacks:
   patience: 100
   tol: 0
