@@ -228,3 +228,10 @@ def test_multi_seed_eval_fails_on_regression(baseline_file, capsys):
         )
 
     assert "REGRESSION" in capsys.readouterr().out
+
+
+def test_write_baseline_clears_stale_deterministic_flag(baseline_file):
+    it.write_baseline("pf", {"m": (0.99, 1.01)}, deterministic=True)
+    assert it.read_baseline_deterministic("pf") is True
+    it.write_baseline("pf", {"m": (0.99, 1.01)}, deterministic=None)
+    assert it.read_baseline_deterministic("pf") is False

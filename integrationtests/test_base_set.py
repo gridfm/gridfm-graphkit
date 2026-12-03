@@ -192,6 +192,8 @@ def write_baseline(
     if deterministic is not None:
         data.setdefault("deterministic", {})
         data["deterministic"][test_key] = bool(deterministic)
+    elif "deterministic" in data:
+        data["deterministic"].pop(test_key, None)
     with open(path, "w") as f:
         json.dump(data, f, indent=2, sort_keys=True)
     print(f"\nCalibrated bounds for '{test_key}' written to {path}")
@@ -480,6 +482,9 @@ def print_multi_seed_comparison(
         lo, hi = bounds[key]
         base_vals = [float(base_runs[s][key]) for s in seeds if key in base_runs[s]]
         new_vals = [float(new_runs[s][key]) for s in seeds if key in new_runs[s]]
+        if not base_vals:
+            regressions.append(f"Metric '{key}' not found in baseline")
+            continue
         if not new_vals:
             regressions.append(f"Metric '{key}' not found in CSV")
             continue
