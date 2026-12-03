@@ -104,3 +104,6 @@ srun apptainer exec --nv gridfm-graphkit.sif \
   it pins CPU wheels for torch-scatter on Linux, so the GPU image resolves from PyPI at build time.
   The exact result is saved in `/opt/venv/pip-freeze.txt`.
 * `MLFLOW_ALLOW_FILE_STORE=true` is set in the image, as in the Docker image.
+* If the build fails with a download timeout (e.g. from `pypi.nvidia.com`) on a slow connection,
+  re-run it or raise the timeout:
+  `APPTAINERENV_UV_HTTP_TIMEOUT=600 apptainer build --fakeroot gridfm-graphkit.sif gridfm-graphkit.def`.
