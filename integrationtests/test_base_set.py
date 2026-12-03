@@ -204,6 +204,10 @@ def read_baseline(test_key: str) -> dict:
 def execute_and_live_output(cmd) -> None:
     env = os.environ.copy()
     env.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    # Limit each spawned DataLoader worker to 1 CPU thread to avoid thread contention.
+    env.setdefault("OMP_NUM_THREADS", "1")
+    env.setdefault("MKL_NUM_THREADS", "1")
+    env.setdefault("OPENBLAS_NUM_THREADS", "1")
     subprocess.run(cmd, text=True, shell=True, check=True, env=env)
 
 
@@ -285,9 +289,12 @@ def prepare_training_config():
         config["training"] = {}
     if "model" not in config:
         config["model"] = {}
+    if "data" not in config:
+        config["data"] = {}
 
     config["training"]["epochs"] = 20
     config["model"]["hidden_size"] = 12
+    config["data"]["workers"] = 8
 
     with open(config_path, "w") as f:
         yaml.dump(config, f, default_flow_style=False, sort_keys=False)
@@ -312,9 +319,12 @@ def prepare_opf_training_config():
         config["training"] = {}
     if "model" not in config:
         config["model"] = {}
+    if "data" not in config:
+        config["data"] = {}
 
     config["training"]["epochs"] = 20
     config["model"]["hidden_size"] = 12
+    config["data"]["workers"] = 8
 
     with open(config_path, "w") as f:
         yaml.dump(config, f, default_flow_style=False, sort_keys=False)
