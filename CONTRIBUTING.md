@@ -166,10 +166,6 @@ your current environment differs during an assertion run, the test prints a
 warning listing the differing fields and continues. When you see that warning,
 recalibrate on `main` in your current environment before trusting the results.
 
-On CUDA machines, the test runner sets `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`,
-and `OPENBLAS_NUM_THREADS=1` on the training subprocess unless already set in
-your environment. CPU-only runs keep the default thread counts.
-
 
 [PEP 8]: https://peps.python.org/pep-0008/
 [Apache 2.0 license]: LICENSE
