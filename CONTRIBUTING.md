@@ -66,73 +66,105 @@ Project committers will review the contribution in a timely manner, and advise o
 
 ## Running the Integration Tests
 
-The integration tests in `integrationtests/` assert that training metrics fall
-within calibrated bounds. These bounds are **machine-specific** (they depend on
-your CPU/GPU, CUDA, and library versions), so the baseline
-(`integrationtests/calibration_baseline.json`) is **not committed** — it is
-git-ignored and you calibrate your own on your machine first.
+The integration tests in `integrationtests/` check that training metrics match a
+baseline recorded on your machine. Bounds depend on your CPU/GPU, CUDA, and
+library versions, so `integrationtests/calibration_baseline.json` is
+git-ignored. Always calibrate on `main` first, then run the tests on your
+branch.
 
-**Prerequisite.** The tests train through MLflow; if you don't have an MLflow
-tracking server, opt into the local file store first:
+**Prerequisite.** The tests log to MLflow. If you do not run an MLflow server,
+enable the local file store:
 
 ```bash
 export MLFLOW_ALLOW_FILE_STORE=true
 ```
 
-**Calibrate before you change any code.** Run the calibration on a clean
-checkout so the recorded bounds reflect the current behaviour, then make your
-changes and run the tests to detect any drift they introduce:
+### Choose the right mode
 
-1. On an unchanged checkout, calibrate a baseline on this machine:
+There are two modes, selected with `--mode`:
+
+| Mode | Flag | Use when |
+|------|------|----------|
+| **`equivalence`** *(default)* | *(omit `--mode`)* | Your PR must **keep training results the same** (refactors, speedups, CLI, DataLoader, non-training bug fixes). |
+| **`multi-seed`** | `--mode multi-seed` | Your PR **intentionally changes training or metrics** (losses, model, optimizer, preprocessing, hyperparameters). **Only use after discussing the change with maintainers in a GitHub issue first.** |
+
+### Mode 1: `equivalence` (default)
+
+Use this mode for all standard PRs. It trains with a fixed seed (`seed: 0`) and
+asserts two-sided bounds so both regressions and unexpected shifts are caught.
+
+1. Calibrate on `main` (before making your changes):
 
    ```bash
    pytest integrationtests --calibrate -s
    ```
 
-   This runs training 5 times and writes per-metric bounds (plus a per-test
-   environment fingerprint) to `integrationtests/calibration_baseline.json`.
+   Calibration runs up to 5 passes and stops after 2 passes if runs 1 and 2
+   produce identical metrics. It writes bounds and your environment fingerprint
+   to `integrationtests/calibration_baseline.json`.
 
-2. Make your code changes.
+2. Apply your code changes.
 
-3. Run the integration tests (no `--calibrate`) to assert against the baseline
-   you calibrated in step 1:
+3. Run the assertion tests against that baseline:
 
    ```bash
    pytest integrationtests -s
    ```
 
-If you calibrate *after* changing the code, the baseline will simply encode your
-changed behaviour and the tests can no longer catch regressions — always
-calibrate on the unchanged code first.
+   Every metric is printed against its `[lo, hi]` bounds. On deterministic
+   hardware, a failure stops immediately instead of repeating identical runs. On
+   non-deterministic hardware, the test retries up to 5 times.
 
-### Calibration options
+### Mode 2: `multi-seed` (only for approved training or metric changes)
+
+**Policy.** Do not use `--mode multi-seed` unless you have already opened a
+GitHub issue and agreed with maintainers that your PR should change training
+results or metrics. Passing `--mode multi-seed` on `case14_ieee` is not
+guaranteed to be enough on its own: **reviewers may require additional tests on
+other datasets before approving the PR.**
+
+This mode runs distinct seeds (`0..N-1`, default `N = 5`) on both `main` and
+your branch, prints a paired comparison table, and fails if any metric mean
+regresses above the calibrated upper bound (improvements pass).
+
+1. Calibrate on `main` across seeds `0..4`:
+
+   ```bash
+   pytest integrationtests --mode multi-seed --calibrate -s
+   ```
+
+   This writes per-seed results and bounds under `multi_seed` in
+   `integrationtests/calibration_baseline.json` without overwriting your
+   `equivalence` baseline.
+
+2. Apply your code changes.
+
+3. Evaluate the exact same seeds on your branch:
+
+   ```bash
+   pytest integrationtests --mode multi-seed -s
+   ```
+
+4. Paste the printed Markdown comparison table into your PR description, along
+   with the link to the issue where maintainers approved the change.
+
+### Options
 
 Passed to `pytest`:
 
-| Flag | When omitted | Meaning |
-|------|--------------|---------|
-| `--calibrate [N]` | assert mode (train once, check bounds) | `--calibrate` alone → 5 calibration runs; `--calibrate N` → `N` runs. Both write bounds and skip assertions. |
-| `--ci C` | `0.995` | Confidence level for the Student-t interval (calibration mode only). |
-| `--pad P` | `0.01` | Relative floor on each bound's half-width (`P * |mean|`) during calibration. Absorbs residual same-machine jitter; metrics whose mean is exactly `0` stay exactly `(0, 0)`. |
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--mode {equivalence,multi-seed}` | `equivalence` | `equivalence`: fixed seed, two-sided bounds. `multi-seed`: seeds `0..N-1`, one-sided no-regression check and PR table. |
+| `--calibrate [N]` | `0` (assert mode) | `--calibrate` alone sets `N = 5`; `--calibrate N` sets `N` runs. Writes bounds and skips assertions. In `equivalence` mode, stops after 2 runs when metrics are identical. |
+| `--ci C` | `0.995` | Confidence level for the Student-t interval during calibration. |
+| `--pad P` | `0.01` | Relative floor on each bound's half-width (`P * |mean|`) during calibration. Metrics whose mean is `0` stay `(0, 0)`. |
 
-### If the environment fingerprint doesn't match
+### If the environment fingerprint does not match
 
-Calibrated bounds depend on your hardware (CPU/GPU), CUDA/cuDNN, and library
-versions (notably the PyTorch version), so each test's bounds are stamped with
-their own environment fingerprint under ``fingerprints`` in the baseline. When
-you run the assertion tests, a fingerprint that differs from the one recorded
-for that test emits a **loud warning but does not fail the run** — it lists
-every differing field.
-
-A mismatch means the recorded bounds may not hold in your current environment
-(for example, after a PyTorch upgrade the metrics can shift). When you see this
-warning, **recalibrate on the unchanged code in your current environment before
-trusting the assertions**:
-
-```bash
-export MLFLOW_ALLOW_FILE_STORE=true
-pytest integrationtests --calibrate -s
-```
+Each baseline stores the hardware and library versions it was measured with. If
+your current environment differs during an assertion run, the test prints a
+warning listing the differing fields and continues. When you see that warning,
+recalibrate on `main` in your current environment before trusting the results.
 
 
 [PEP 8]: https://peps.python.org/pep-0008/
