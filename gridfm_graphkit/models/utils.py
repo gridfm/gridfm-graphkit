@@ -126,6 +126,13 @@ class PhysicsDecoderPF(nn.Module):
         - Compute Qg at PV + REF buses
         - PQ buses: Pg = 0, Qg = 0
         - Return stacked tensor [Vm, Va, Pg, Qg]
+
+        A PQ bus is assumed to have no generation: its Pg and Qg are always 0, and
+        its power balance uses only the load in ``bus_data_orig`` (``PD_H``,
+        ``QD_H``). Fixed generation on a PQ bus must be folded into its load
+        before the graph is built (``Pd := Pd - Pg``, ``Qd := Qd - Qg``, with that
+        generation then set to zero), or it is dropped. See "PowerFlow inputs:
+        generation on PQ buses" in docs/quick_start/yaml_config.md.
         """
 
         # Masks
