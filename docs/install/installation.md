@@ -2,6 +2,7 @@
 
 The steps below match the [README](https://github.com/gridfm/gridfm-graphkit/blob/main/README.md#installation).
 To use a container instead, see [Docker / containers](docker.md).
+On an HPC cluster, see [Apptainer (HPC)](apptainer.md).
 
 Python 3.10, 3.11 or 3.12.
 
@@ -38,4 +39,4 @@ python -c "import torch, torch_scatter, gridfm_graphkit; print(torch.__version__
 
 Set `MLFLOW_ALLOW_FILE_STORE=true` before running `gridfm_graphkit` (`export` on Linux and macOS, `set` on Windows).
 
-To run the tests, clone the repository and install with `".[test]"` in place of `gridfm-graphkit` in the command above, then run `pytest tests/`.
+To run the tests, clone the repository and install with `".[test]"` in place of `gridfm-graphkit` in the command above, then run `MLFLOW_ALLOW_FILE_STORE=true pytest tests/`.

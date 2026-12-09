@@ -38,7 +38,7 @@ optimizer:
 training:
   batch_size: 64
   epochs: 200
-  loss_weights: [0.1, 0.1, 0.75, 0.001]
+  loss_weights: [0.1, 0.1, 0.75, 0.1]
   losses: [LayeredWeightedPhysics, MaskedGenMSE, MaskedBusMSE, QgViolationPenalty]
   loss_args:
   - base_weight: 0.5
@@ -81,6 +81,21 @@ Task name registered in the framework:
 
 - `OptimalPowerFlow`
 - `PowerFlow`
+
+### PowerFlow inputs: generation on PQ buses
+
+The PowerFlow physics decoder (`PhysicsDecoderPF` in `gridfm_graphkit/models/utils.py`) assumes a
+PQ bus has no generation: it outputs `Pg = 0` and `Qg = 0` there, so the bus power balance includes
+only the load (`Pd`, `Qd`) and shunt terms. If your data has fixed generation on a PQ bus, fold it
+into that bus's load before the graph is built:
+
+```text
+Pd := Pd - Pg
+Qd := Qd - Qg
+```
+
+Then set that generator's `Pg` and the bus's `Qg` to zero. Without this step, generation on PQ
+buses is silently dropped.
 
 ---
 
@@ -150,6 +165,51 @@ Controls whether `process()` reads raw parquet data partition-by-partition (stre
 **Data layout requirements for streaming:** all three tables must expose the same set of `scenario_partition` values, and every scenario's rows must be fully contained within a single partition. Violations are caught early with a clear error.
 
 The CLI flag `--stream-partitions` overrides this YAML value.
+
+### `data.transforms`
+
+Optional list of registered transforms, applied in order to every sample after
+normalization. When absent, the default pipeline of the task is used. An entry
+is a name, or a mapping with a `name` key plus arguments:
+
+```yaml
+data:
+  transforms:
+  - RemoveInactiveBranches
+  - RemoveInactiveGenerators
+  - AddOPFHeteroMask
+  - ApplyMasking
+  - name: AddEffectiveResistancePE
+    cache_dir: path/to/pe_cache
+```
+
+The task still expects what its default pipeline produces, so keep those steps
+and add to them. The defaults are `RemoveInactiveBranches`,
+`RemoveInactiveGenerators`, a masking step (`AddOPFHeteroMask`,
+`AddPFHeteroMask` or `SimulateMeasurements`) and `ApplyMasking`.
+
+#### `AddEffectiveResistancePE`
+
+Adds `data["bus"].pestat_ER`, a positional encoding of shape `[num_bus, 5]`:
+for every bus, the mean, median, standard deviation, maximum and minimum of its
+effective resistance to the other buses
+([Arowolo & Cremer](https://doi.org/10.1016/j.egyai.2026.100842)). The graph is the
+in-service bus graph weighted by branch susceptance `|Im(Yft)| * tap`; islands
+are encoded separately and an isolated bus gets zeros. Out-of-service branches
+are excluded whether the transform runs before or after
+`RemoveInactiveBranches`.
+
+The encoding is computed once per distinct in-service topology and cached in
+memory. Each computation inverts a dense Laplacian, cubic in the number of
+buses. Arguments:
+
+- `cache_dir` (optional): also cache on disk, so other workers and later runs
+  reuse the encodings. This sits under the in-memory cache: a lookup checks
+  memory first, then disk, then recomputes; the result is always added to the
+  in-memory cache. Recommended when topologies or admittances vary per scenario.
+- `memory_cache_size` (default `1024`): encodings kept in memory, per dataloader
+  worker process. With `data.workers > 0`, memory scales with
+  `memory_cache_size * data.workers`.
 
 ## `model` section
 
