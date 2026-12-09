@@ -85,9 +85,9 @@ Task name registered in the framework:
 ### PowerFlow inputs: generation on PQ buses
 
 The PowerFlow physics decoder (`PhysicsDecoderPF` in `gridfm_graphkit/models/utils.py`) assumes a
-PQ bus has no generation: it outputs `Pg = 0` and `Qg = 0` there, and its power balance uses only
-the bus load (`Pd`, `Qd`). If your data has fixed generation on a PQ bus, fold it into that bus's
-load before the graph is built:
+PQ bus has no generation: it outputs `Pg = 0` and `Qg = 0` there, so the bus power balance includes
+only the load (`Pd`, `Qd`) and shunt terms. If your data has fixed generation on a PQ bus, fold it
+into that bus's load before the graph is built:
 
 ```text
 Pd := Pd - Pg
