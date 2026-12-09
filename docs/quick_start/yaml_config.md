@@ -94,7 +94,7 @@ Pd := Pd - Pg
 Qd := Qd - Qg
 ```
 
-then set that generator's `Pg` and the bus's `Qg` to zero. Without this step, the generation on PQ
+Then set that generator's `Pg` and the bus's `Qg` to zero. Without this step, generation on PQ
 buses is silently dropped.
 
 ---
