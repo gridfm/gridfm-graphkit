@@ -82,6 +82,21 @@ Task name registered in the framework:
 - `OptimalPowerFlow`
 - `PowerFlow`
 
+### PowerFlow inputs: generation on PQ buses
+
+The PowerFlow physics decoder (`PhysicsDecoderPF` in `gridfm_graphkit/models/utils.py`) assumes a
+PQ bus has no generation: it outputs `Pg = 0` and `Qg = 0` there, so the bus power balance includes
+only the load (`Pd`, `Qd`) and shunt terms. If your data has fixed generation on a PQ bus, fold it
+into that bus's load before the graph is built:
+
+```text
+Pd := Pd - Pg
+Qd := Qd - Qg
+```
+
+Then set that generator's `Pg` and the bus's `Qg` to zero. Without this step, generation on PQ
+buses is silently dropped.
+
 ---
 
 ## `data` section
