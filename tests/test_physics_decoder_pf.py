@@ -27,7 +27,7 @@ def _decode(P_in, Q_in, Pd, Qd):
 def test_a_pq_bus_has_no_generation_whatever_its_injection():
     out = _decode(
         P_in=torch.tensor(
-            [0.5, 0.2, 0.3]
+            [0.5, 0.2, 0.3],
         ),  # the PQ bus injects power, as if it generated
         Q_in=torch.tensor([0.1, 0.4, 0.2]),
         Pd=torch.tensor([0.0, 0.5, 0.1]),
