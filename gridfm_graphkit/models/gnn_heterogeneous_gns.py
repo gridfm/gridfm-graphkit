@@ -8,6 +8,7 @@ from gridfm_graphkit.models.utils import (
     ComputeBranchFlow,
     ComputeNodeInjection,
     ComputeNodeResiduals,
+    UniformTransformerConv,
     bound_with_sigmoid,
 )
 from gridfm_graphkit.datasets.globals import (
@@ -105,7 +106,9 @@ class GNS_heterogeneous(nn.Module):
                     dropout=self.dropout,
                     beta=True,
                 ),
-                ("bus", "connected_to", "gen"): TransformerConv(
+                # A generator has at most one bus, so there is nothing to
+                # attend over and no need for query and key layers.
+                ("bus", "connected_to", "gen"): UniformTransformerConv(
                     in_bus,
                     out_dim,
                     heads=self.heads,
