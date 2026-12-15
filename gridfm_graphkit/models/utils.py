@@ -1,5 +1,6 @@
 import torch
 from torch import nn
+from torch_geometric.nn import TransformerConv
 from torch_scatter import scatter_add
 from gridfm_graphkit.io.registries import PHYSICS_DECODER_REGISTRY
 
@@ -20,6 +21,45 @@ from gridfm_graphkit.datasets.globals import (
     YFT_TF_R,
     YFT_TF_I,
 )
+
+
+class _ZeroProjection(nn.Module):
+    """Parameter-free stand-in for a linear layer; its output is always zero."""
+
+    def __init__(self, out_features: int) -> None:
+        super().__init__()
+        self.out_features = out_features
+
+    def forward(self, x):
+        return x.new_zeros(x.size(0), self.out_features)
+
+    def reset_parameters(self) -> None:
+        """Do nothing; `TransformerConv.reset_parameters` calls this."""
+
+    def _load_from_state_dict(self, *args, **kwargs) -> None:
+        """Ignore the weights that older checkpoints have for the linear layer."""
+
+
+class UniformTransformerConv(TransformerConv):
+    """`TransformerConv` that gives every incoming edge the same attention weight.
+
+    Use it when each target node has at most one incoming edge. The softmax over
+    a single edge is always 1, so the query and key layers of `TransformerConv`
+    never change its output and their gradient is always zero. Here they have no
+    parameters, and the output is the same.
+
+    A target node with several incoming edges gets the mean of their messages.
+    The constructor takes the same arguments as `TransformerConv`. Checkpoints
+    saved with `TransformerConv` still load; their query and key weights are
+    ignored.
+    """
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        # Replace the layers only after the parent has drawn their weights, so
+        # that a given seed still gives the same initial weights everywhere else.
+        self.lin_key = _ZeroProjection(self.heads * self.out_channels)
+        self.lin_query = _ZeroProjection(self.heads * self.out_channels)
 
 
 class ComputeBranchFlow(nn.Module):

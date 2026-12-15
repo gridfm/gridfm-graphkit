@@ -434,5 +434,15 @@ class GridFMForPooling(nn.Module, IsAttentionFree, SupportsMultiModal):
                 name = key if key.startswith("model.") else f"model.{key}"
                 params_list.append((name, value))
 
-        loader = AutoWeightsLoader(self)
+        # Older checkpoints have query and key weights for the bus -> gen layers,
+        # which no longer use them (see UniformTransformerConv).
+        loader = AutoWeightsLoader(
+            self,
+            ignore_unexpected_suffixes=[
+                "lin_key.weight",
+                "lin_key.bias",
+                "lin_query.weight",
+                "lin_query.bias",
+            ],
+        )
         return loader.load_weights(params_list)
